@@ -1,0 +1,23 @@
+# 构建产物
+out/
+*.apk
+*.ap_
+
+# 单元测试编译产物
+test/classes/
+
+# 签名
+*.keystore
+*.jks
+
+# 编辑器 / 系统
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Gradle（本项目不用，防误提交）
+.gradle/
+build/
+local.properties
