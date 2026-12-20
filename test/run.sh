@@ -17,7 +17,7 @@ javac -encoding UTF-8 -nowarn -cp "$CP" -d test/classes \
   $(find test/src -name '*.java')
 
 FAIL=0
-for t in ParseTest OrderTest DupTest com.fq.localsave.ExportTest com.fq.localsave.MergeTest; do
+for t in ParseTest OrderTest DupTest com.fq.localsave.ExportTest com.fq.localsave.MergeTest com.fq.localsave.HtmlMergeTest; do
   printf '── %-30s ' "$t"
   if java -cp "test/classes:$CP" "$t" > "test/classes/$t.log" 2>&1; then
     echo "PASS"

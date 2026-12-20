@@ -61,13 +61,35 @@ public final class Exporter {
                     "解析章节 " + (i + 1) + "/" + total);
         }
 
-        // ── 2) 插图去重收集：key → i0001.jpg ─────────────────
+        // ── 2) 先读旧文件（插图编号要接续，必须在收集新图之前） ──
+        String rel = Files.ROOT + "/" + Files.safe(book, 60);
+        String base = Files.safe(book, 80);
+
+        byte[] oldTxtRaw = Files.read(rel, base + ".txt");
+        String oldTxt = oldTxtRaw == null ? null : new String(oldTxtRaw, Files.UTF8);
+
+        boolean wantHtml = Store.cfgHtml();
+        String oldHtml = null;
+        HtmlLib.Doc oldHtmlDoc = null;
+        if (wantHtml) {
+            byte[] oldHtmlRaw = Files.read(rel, base + ".html");
+            oldHtml = oldHtmlRaw == null ? null : new String(oldHtmlRaw, Files.UTF8);
+            oldHtmlDoc = HtmlLib.parse(oldHtml);
+        }
+        // 插图编号从「旧 HTML 里出现过的最大编号 + 1」开始，避免覆盖旧图
+        int imgStart = oldHtml == null ? 0 : HtmlLib.maxImgNum(oldHtml);
+        if (imgStart > 0) {
+            Logs.i("已发现旧 HTML 插图编号到 i" + String.format(Locale.US, "%04d", imgStart)
+                    + "，本次新图从 i" + String.format(Locale.US, "%04d", imgStart + 1) + " 起");
+        }
+
+        // ── 3) 插图去重收集：key → i0001.jpg ─────────────────
         boolean wantImg = Store.cfgImages();
         LinkedHashMap<String, String> keyToFile = new LinkedHashMap<String, String>();
         LinkedHashMap<String, byte[]> imgData = new LinkedHashMap<String, byte[]>();
         LinkedHashMap<String, String> imgMime = new LinkedHashMap<String, String>();
         if (wantImg) {
-            int n = 0;
+            int n = imgStart;
             for (ChapDoc d : docs) {
                 for (Xhtml.Blk b : d.blks) {
                     if (b.kind != Xhtml.Blk.IMG || b.img == null || b.imgKey == null) continue;
@@ -79,94 +101,92 @@ public final class Exporter {
                     imgMime.put(fn, png ? "image/png" : "image/jpeg");
                 }
             }
-            if (prog != null) prog.set(55, "收集插图 " + imgData.size() + " 张");
+            if (prog != null) prog.set(55, "收集插图 " + imgData.size() + " 张"
+                    + (imgStart > 0 ? "（接续旧编号）" : ""));
         }
 
-        // ── 3) 正文 + 图文 ───────────────────────────────────
-        //    先按章攒成 Library.Chap（这是合并保存的输入），
-        //    txt 的最终形态由 Library.render 统一产出。
+        // ── 4) 正文 + 图文 ───────────────────────────────────
+        //    txt 走 Library.Chap，html 走 HtmlLib.Block —— 两边都要合并，
+        //    所以这里只负责「攒出新章」，最终形态在下面统一渲染。
         List<Library.Chap> newChaps = new ArrayList<Library.Chap>(docs.size());
-        StringBuilder html = new StringBuilder(1 << 16);
-        html.append("<!DOCTYPE html>\n<html lang=\"zh\">\n<head>\n<meta charset=\"utf-8\">\n")
-                .append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n")
-                .append("<title>").append(Xhtml.esc(book)).append("</title>\n<style>\n")
-                .append("body{max-width:42em;margin:2em auto;padding:0 1.2em;line-height:1.9;")
-                .append("font-family:-apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;color:#222;}\n")
-                .append("h1{font-size:1.5em;}h2{font-size:1.2em;margin:2.2em 0 .8em;padding-bottom:.3em;border-bottom:1px solid #e5e5e5;}\n")
-                .append("p{margin:.9em 0;text-indent:2em;}\n")
-                .append("img{max-width:100%;height:auto;display:block;margin:1.2em auto;}\n")
-                .append(".cap{text-align:center;color:#999;font-size:.88em;text-indent:0;}\n")
-                .append(".meta{color:#999;font-size:.85em;text-indent:0;}\n")
-                .append("</style>\n</head>\n<body>\n")
-                .append("<h1>").append(Xhtml.esc(book)).append("</h1>\n")
-                .append("<p class=\"meta\">导出时间 ").append(stamp)
-                .append("　共 ").append(total).append(" 章</p>\n");
+        List<HtmlLib.Block> newHtmlBlocks = new ArrayList<HtmlLib.Block>(docs.size());
 
         int ok = 0, imgOk = 0, imgMissing = 0;
         for (int i = 0; i < docs.size(); i++) {
             ChapDoc d = docs.get(i);
             if (d.blks.isEmpty()) continue;
+
             Library.Chap lc = new Library.Chap();
             lc.title = d.title;
             lc.key = Xhtml.titleKey(d.title);
             lc.ord = Xhtml.ordinal(d.title);
-            html.append("<h2>").append(Xhtml.esc(d.title)).append("</h2>\n");
+
+            HtmlLib.Block hb = new HtmlLib.Block(d.title);
+
             int imgs = 0;
             for (Xhtml.Blk b : d.blks) {
                 if (b.kind == Xhtml.Blk.TEXT) {
                     if (Files.notEmpty(b.text)) {
                         lc.body.append(b.text).append('\n');
-                        html.append("<p>").append(Xhtml.esc(b.text)).append("</p>\n");
+                        hb.html.append("<p>").append(Xhtml.esc(b.text)).append("</p>\n");
                     }
                 } else {
                     String fn = b.imgKey == null ? null : keyToFile.get(b.imgKey);
                     if (fn != null && imgData.containsKey(fn)) {
-                        html.append("<img src=\"插图/").append(fn).append("\" alt=\"插图\" loading=\"lazy\">\n");
+                        hb.html.append("<img src=\"插图/").append(fn)
+                                .append("\" alt=\"插图\" loading=\"lazy\">\n");
                         imgs++;
                     } else if (b.imgKey != null) {
                         imgMissing++;
                     }
                     if (Files.notEmpty(b.text)) {
                         lc.body.append("［插图］").append(b.text).append('\n');
-                        html.append("<p class=\"cap\">").append(Xhtml.esc(b.text)).append("</p>\n");
+                        hb.html.append("<p class=\"cap\">").append(Xhtml.esc(b.text)).append("</p>\n");
                     } else {
                         lc.body.append("［插图］\n");
                     }
                 }
             }
             lc.chars = Xhtml.nonWsLen(lc.body.toString());
+            hb.chars = Xhtml.nonWsLen(htmlText(hb.html.toString()));
+
             newChaps.add(lc);
+            newHtmlBlocks.add(hb);
             d.outImgs = imgs;
             imgOk += imgs;
             ok++;
             if (prog != null) prog.set(55 + 30 * (i + 1) / Math.max(1, docs.size()),
                     "写入正文 " + (i + 1) + "/" + docs.size());
         }
-        html.append("</body>\n</html>\n");
 
-        // ── 4) 合并 + 落盘 ───────────────────────────────────
+        // ── 5) 合并 + 落盘 ───────────────────────────────────
         if (prog != null) prog.set(86, "合并本地旧章节…");
-        String rel = Files.ROOT + "/" + Files.safe(book, 60);
-        String base = Files.safe(book, 80);
 
         // 先把新章标题做成 hint 集合，旧文件靠它精确识别章边界
         java.util.Set<String> hints = new java.util.LinkedHashSet<String>();
         for (Library.Chap c : newChaps) {
             if (c.key != null && !c.key.isEmpty()) hints.add(c.key);
         }
-        byte[] oldRaw = Files.read(rel, base + ".txt");
-        String oldTxt = oldRaw == null ? null : new String(oldRaw, Files.UTF8);
         List<Library.Chap> oldChaps = Library.parse(oldTxt, hints);
         boolean isUpdate = !oldChaps.isEmpty();
         List<Library.Chap> merged = Library.merge(oldChaps, newChaps);
         String txt = Library.render(book, stamp, merged);
         int mergedCount = merged.size();
 
+        // html 用同一套规则合并，章数必然与 txt 同步
+        String htmlOut = null;
+        int htmlOldCount = 0;
+        if (wantHtml) {
+            htmlOldCount = oldHtmlDoc == null ? 0 : oldHtmlDoc.blocks.size();
+            List<HtmlLib.Block> mergedHtml = HtmlLib.merge(oldHtmlDoc.blocks, newHtmlBlocks);
+            htmlOut = HtmlLib.render(oldHtmlDoc.head, book, stamp, mergedHtml.size(), mergedHtml);
+        }
+
         if (prog != null) prog.set(90, "写入文件…");
         boolean wTxt = Files.write(rel, base + ".txt", txt.getBytes(Files.UTF8), "text/plain");
         boolean wHtml = true;
-        if (Store.cfgHtml()) {
-            wHtml = Files.write(rel, base + ".html", html.toString().getBytes(Files.UTF8), "text/html");
+        if (wantHtml && htmlOut != null) {
+            wHtml = Files.write(rel, base + ".html", htmlOut.getBytes(Files.UTF8), "text/html");
         }
         int imgWritten = 0;
         if (wantImg) {
@@ -193,9 +213,15 @@ public final class Exporter {
                 .append("时间 ").append(stamp).append('\n')
                 .append("──────────────────────────────\n")
                 .append("保存方式   ").append(isUpdate
-                        ? "增量合并（已有 " + oldChaps.size() + " 章 + 本次 " + ok + " 章 → 共 "
+                        ? "增量合并（txt 已有 " + oldChaps.size() + " 章 + 本次 " + ok + " 章 → 共 "
                           + mergedCount + " 章，旧内容已保留）"
                         : "首次保存（全量 " + mergedCount + " 章）").append('\n')
+                .append(wantHtml
+                        ? "HTML       " + (htmlOldCount > 0
+                            ? "增量合并（旧 " + htmlOldCount + " 章 + 本次 " + newHtmlBlocks.size()
+                              + " 章 → 共 " + mergedCount + " 章）"
+                            : "全量写入 " + mergedCount + " 章") + '\n'
+                        : "HTML       未启用\n")
                 .append("输出目录   ").append("/sdcard/").append(rel).append('\n')
                 .append("章节顺序   ").append(order.strategy)
                 .append("  (").append(order.detail).append(')')
@@ -285,6 +311,13 @@ public final class Exporter {
         d.srcChars = Math.max(0, Xhtml.rawBlkLen(xml) - dropped);
         d.outChars = Xhtml.outChars(d.blks);
         return d;
+    }
+
+    /** 去掉 HTML 标签，只留文字（用于统计正文字数） */
+    static String htmlText(String html) {
+        if (html == null) return "";
+        String t = java.util.regex.Pattern.compile("<[^>]*>").matcher(html).replaceAll(" ");
+        return Xhtml.unescape(t).replace("&nbsp;", " ");
     }
 
     private static String cut(String s, int max) {
