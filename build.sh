@@ -28,8 +28,8 @@ XPOSED="$LIB/api-82.jar"
 
 MIN_SDK=26
 TGT_SDK=34
-VER_CODE=4
-VER_NAME=1.1.0
+VER_CODE=5
+VER_NAME=1.2.0
 
 # ⚠ 本机 SDK 的 build-tools 可执行文件是 x86_64 ELF，跑不了。
 #   所以：aapt2 用 Termux 包里的 ARM64 版；d8 / apksigner 是 shell 脚本（内部调 java，跨架构）；

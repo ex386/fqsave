@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.fq.localsave"
-    android:versionCode="4"
-    android:versionName="1.1.0">
+    android:versionCode="5"
+    android:versionName="1.2.0">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -16,7 +16,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="番茄免费小说：在阅读页「下载」按钮旁边加一个「存本地」按钮，把当前整本（含插图）导出到 Download/番茄本地/&lt;书名&gt;/&lt;书名&gt;.txt。模块不实现解密算法，只复用宿主自己的解密例程。" />
+            android:value="番茄免费小说：阅读页顶栏「下载」旁加一个「保存」按钮（按 Compose 语义树特征定位，找不到回退悬浮按钮），打开 HyperOS 4 风格保存页，选择格式与章节范围后把整本（含插图）导出到 Download/番茄本地/&lt;书名&gt;/。模块不实现解密算法，只复用宿主自己的解密例程。" />
         <meta-data
             android:name="xposedminversion"
             android:value="82" />

@@ -278,9 +278,11 @@ public final class HtmlLib {
         h = stripOldToc(h);            // 先摘掉上次生成的目录/搜索，避免重复叠加
         h = refreshMeta(h, book, stamp, chapterCount);
         sb.append(h);
-        sb.append(injectCss());        // 目录/搜索/高亮的样式，随文件自带
-        sb.append(tocHtml(blocks));    // 目录（可折叠）
-        sb.append(searchHtml());       // 搜索框 + 高亮脚本
+        sb.append(CSS_START).append(HtmlTemplate.css()).append(CSS_END).append('\n');
+        sb.append(SEARCH_START).append('\n')
+                .append(HtmlTemplate.chrome())
+                .append(SEARCH_END).append('\n');
+        sb.append(TOC_START).append(HtmlTemplate.toc(blocks)).append(TOC_END).append('\n');
         sb.append(BODY_START).append("<div id=\"fqBody\">\n");
 
         for (int i = 0; i < blocks.size(); i++) {
@@ -291,7 +293,10 @@ public final class HtmlLib {
             sb.append(b.html);
             if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append('\n');
         }
-        sb.append("</div>").append(BODY_END).append("\n</body>\n</html>\n");
+        sb.append("</div>").append(BODY_END).append('\n');
+        sb.append(HtmlTemplate.backTop());
+        sb.append(HtmlTemplate.script()).append('\n');
+        sb.append("</body>\n</html>\n");
         return sb.toString();
     }
 
@@ -327,72 +332,9 @@ public final class HtmlLib {
         return s.substring(0, a) + s.substring(b + end.length());
     }
 
-    private static String injectCss() {
-        return CSS_START + "<style>\n"
-                + ".toc{background:#fafafa;border:1px solid #e5e5e5;border-radius:8px;padding:.6em 1em;margin:1.2em 0;}\n"
-                + ".toc summary{cursor:pointer;color:#e53935;font-weight:600;}\n"
-                + ".toc ol{margin:.6em 0 0;padding-left:1.6em;}\n"
-                + ".toc li{margin:.25em 0;}\n"
-                + ".toc a{color:#333;text-decoration:none;}\n"
-                + ".toc a:hover{color:#e53935;text-decoration:underline;}\n"
-                + ".search{position:sticky;top:0;z-index:9;background:#ffffffee;backdrop-filter:blur(6px);"
-                + "border-bottom:1px solid #e5e5e5;padding:.6em 0;margin-bottom:1em;}\n"
-                + ".search input{width:68%;padding:.45em .7em;font-size:1em;border:1px solid #ccc;"
-                + "border-radius:6px;outline:none;}\n"
-                + ".search input:focus{border-color:#e53935;}\n"
-                + ".search span{color:#999;font-size:.85em;margin-left:.6em;}\n"
-                + ".search a{margin-left:.6em;color:#e53935;text-decoration:none;font-size:1.1em;}\n"
-                + "mark{background:#ffd54f;}\n"
-                + "h2{scroll-margin-top:4em;}\n"
-                + "</style>" + CSS_END + "\n";
-    }
-
-    /** 可折叠目录：<details> 包住全部章节链接 */
-    private static String tocHtml(List<Block> blocks) {
-        StringBuilder sb = new StringBuilder(1 << 14);
-        // 标记必须包在 <details> 外面 —— 否则摘除时外壳会残留（实测过）
-        sb.append(TOC_START).append("<details class=\"toc\">")
-                .append("<summary>目录（共 ").append(blocks.size()).append(" 章）</summary>\n<ol>\n");
-        for (int i = 0; i < blocks.size(); i++) {
-            sb.append("<li><a href=\"#c").append(i + 1).append("\">")
-                    .append(Xhtml.esc(blocks.get(i).title)).append("</a></li>\n");
-        }
-        sb.append("</ol></details>\n").append(TOC_END).append('\n');
-        return sb.toString();
-    }
-
     /** fqBody 包裹层（供搜索脚本定位正文），同样要能被整体摘掉 */
     private static final String BODY_START = "<!--FQ_BODY-->";
     private static final String BODY_END = "<!--/FQ_BODY-->";
-
-    /** 搜索框 + 高亮/跳转脚本 */
-    private static String searchHtml() {
-        return SEARCH_START + "\n<div class=\"search\">\n"
-                + "<input id=\"fqQ\" type=\"search\" placeholder=\"搜索全书…\" "
-                + "oninput=\"fqFind(this.value)\">"
-                + "<span id=\"fqInfo\"></span>"
-                + "<a id=\"fqPrev\" href=\"javascript:void 0\" onclick=\"fqStep(-1)\">▲</a>"
-                + "<a id=\"fqNext\" href=\"javascript:void 0\" onclick=\"fqStep(1)\">▼</a>\n"
-                + "<script>\n"
-                + "var fqHits=[],fqAt=-1;\n"
-                + "function fqFind(q){q=(q||'').trim();fqHits=[];fqAt=-1;\n"
-                + "  var ps=document.querySelectorAll('#fqBody p');\n"
-                + "  for(var i=0;i<ps.length;i++){var p=ps[i];\n"
-                + "    var t=p.textContent; p.innerHTML=p.innerHTML.replace(/<mark[^>]*>(.*?)<\\/mark>/g,'$1');\n"
-                + "    if(!q||t.indexOf(q)<0)continue;\n"
-                + "    var re=new RegExp(q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'),'gi');\n"
-                + "    p.innerHTML=p.innerHTML.replace(re,function(m){fqHits.push(p);return '<mark>'+m+'</mark>';});\n"
-                + "  }\n"
-                + "  document.getElementById('fqInfo').textContent=fqHits.length?fqHits.length+' 处':'没有匹配';\n"
-                + "  if(fqHits.length){fqAt=0;fqScroll();}}\n"
-                + "function fqStep(d){if(!fqHits.length)return;fqAt=(fqAt+d+fqHits.length)%fqHits.length;fqScroll();}\n"
-                + "function fqScroll(){var el=fqHits[fqAt];if(!el)return;\n"
-                + "  el.scrollIntoView({behavior:'smooth',block:'center'});\n"
-                + "  var ms=el.querySelectorAll('mark');\n"
-                + "  for(var i=0;i<ms.length;i++){ms[i].style.background='#ffd54f';ms[i].style.outline='2px solid #e53935';}\n"
-                + "  document.getElementById('fqInfo').textContent=(fqAt+1)+'/'+fqHits.length;}\n"
-                + "</script>\n</div>\n" + SEARCH_END + "\n";
-    }
 
     /**
      * 匹配 meta / h1 时要把后面跟的全部换行一起吃进来。

@@ -150,10 +150,10 @@ public class HtmlMergeTest {
 
             ok("两次输出一致", o1.equals(o2),
                     "len1=" + o1.length() + " len2=" + o2.length());
-            // 页面本来就有两个 <style>：基础排版样式 + 目录/搜索样式。
+            // 页面本来就有两个 <style>：基础排版样式 + 模板注入的 CSS。
             // 关键是不随合并次数增加 —— 固定为 2 才说明没越叠越多。
-            ok("style 数量稳定为 2", o1.split("<style>", -1).length - 1 == 2,
-                    "实际 " + (o1.split("<style>", -1).length - 1));
+            ok("style 数量稳定为 2", o1.split("<style", -1).length - 1 == 2,
+                    "实际 " + (o1.split("<style", -1).length - 1));
             ok("没有重复 body 闭合", o1.indexOf("</body>") == o1.lastIndexOf("</body>"), "");
         }
 
@@ -231,8 +231,9 @@ public class HtmlMergeTest {
             ok("有上一个/下一个", html.contains("fqStep(-1)") && html.contains("fqStep(1)"), "");
             ok("有高亮函数", html.contains("function fqFind("), "");
             ok("有正文包裹层", html.contains("id=\"fqBody\""), "");
-            ok("脚本限定在 fqBody 内搜索", html.contains("querySelectorAll('#fqBody p')"), "");
-            ok("有 <mark> 高亮标签", html.contains("<mark>"), "");
+            ok("搜索基于章节文本索引（不再遍历 DOM）", html.contains("function fqBuild(")
+                    && html.contains("children"), "");
+            ok("有 <mark> 高亮标签", html.contains("createElement('mark')"), "");
         }
 
         // ────────────────────────────────────────────────
