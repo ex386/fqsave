@@ -460,4 +460,38 @@ public final class Store {
         SharedPreferences p = sp();
         if (p != null) p.edit().putInt(k, v).apply();
     }
+
+    public static boolean cfgBool(String k, boolean def) {
+        SharedPreferences p = sp();
+        return p == null ? def : p.getBoolean(k, def);
+    }
+
+    public static String cfgStr(String k, String def) {
+        SharedPreferences p = sp();
+        if (p == null) return def;
+        String v = p.getString(k, def);
+        return v == null ? def : v;
+    }
+
+    public static void setStr(String k, String v) {
+        SharedPreferences p = sp();
+        if (p != null) p.edit().putString(k, v).apply();
+    }
+
+    /** 导出方式：0=读宿主已下载缓存，1=重新解密 */
+    public static int cfgExportMode() {
+        return cfgInt("export_mode", 1);
+    }
+
+    public static int cfgExportRunning() {
+        return cfgInt("export_running", 0);
+    }
+
+    public static int cfgExportProgress() {
+        return cfgInt("export_progress", 0);
+    }
+
+    public static String cfgExportMsg() {
+        return cfgStr("export_msg", "");
+    }
 }

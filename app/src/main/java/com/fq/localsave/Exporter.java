@@ -174,19 +174,40 @@ public final class Exporter {
         int mergedCount = merged.size();
 
         // html 用同一套规则合并，章数必然与 txt 同步
-        String htmlOut = null;
+        List<HtmlLib.Block> mergedHtml = null;
         int htmlOldCount = 0;
         if (wantHtml) {
             htmlOldCount = oldHtmlDoc == null ? 0 : oldHtmlDoc.blocks.size();
-            List<HtmlLib.Block> mergedHtml = HtmlLib.merge(oldHtmlDoc.blocks, newHtmlBlocks);
-            htmlOut = HtmlLib.render(oldHtmlDoc.head, book, stamp, mergedHtml.size(), mergedHtml);
+            mergedHtml = HtmlLib.merge(oldHtmlDoc.blocks, newHtmlBlocks);
         }
 
         if (prog != null) prog.set(90, "写入文件…");
         boolean wTxt = Files.write(rel, base + ".txt", txt.getBytes(Files.UTF8), "text/plain");
+        // 每章一个 HTML 文件 + 分页目录页（不再是单文件）
         boolean wHtml = true;
-        if (wantHtml && htmlOut != null) {
-            wHtml = Files.write(rel, base + ".html", htmlOut.getBytes(Files.UTF8), "text/html");
+        if (wantHtml && mergedHtml != null) {
+            String htmlDir = rel + "/" + Files.safe(base, 60) + ".html";
+            int htmlTotal = mergedHtml.size();
+            for (int i = 0; i < htmlTotal; i++) {
+                HtmlLib.Block b = mergedHtml.get(i);
+                String page = HtmlBook.chapterPage(book, i + 1, htmlTotal, b.title, b.html.toString());
+                if (!Files.write(htmlDir, HtmlBook.chapterFileName(i + 1),
+                        page.getBytes(Files.UTF8), "text/html")) {
+                    wHtml = false;
+                }
+                if (prog != null && (i % 20 == 0)) {
+                    prog.set(90 + 8 * (i + 1) / Math.max(1, htmlTotal), "写入 HTML " + (i + 1) + "/" + htmlTotal);
+                }
+            }
+            int tocPages = Math.max(1, (htmlTotal + HtmlBook.TOC_PAGE_SIZE - 1) / HtmlBook.TOC_PAGE_SIZE);
+            for (int p = 1; p <= tocPages; p++) {
+                String toc = HtmlBook.tocPage(book, mergedHtml, p, HtmlBook.TOC_PAGE_SIZE);
+                if (!Files.write(htmlDir, HtmlBook.tocFileName(p),
+                        toc.getBytes(Files.UTF8), "text/html")) {
+                    wHtml = false;
+                }
+            }
+            Logs.i("HTML: 每章一文件 " + htmlTotal + " 章 + 目录 " + tocPages + " 页 → " + htmlDir);
         }
         int imgWritten = 0;
         if (wantImg) {

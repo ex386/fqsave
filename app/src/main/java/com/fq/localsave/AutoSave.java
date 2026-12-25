@@ -128,7 +128,7 @@ public final class AutoSave {
                 // 给个轻提示（有前台 Activity 才弹，后台静默）
                 try {
                     android.app.Activity a = Store.current();
-                    if (a != null) Ui.toast(a, "已自动保存《" + (name == null ? "" : name) + "》");
+                    if (a != null) Toast.show(a, "已自动保存《" + (name == null ? "" : name) + "》");
                 } catch (Throwable ignore) {
                 }
             } catch (Throwable t) {

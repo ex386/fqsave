@@ -17,7 +17,7 @@ test/classes/
 .DS_Store
 Thumbs.db
 
-# Gradle（本项目不用，防误提交）
+# Gradle
 .gradle/
 build/
 local.properties

@@ -20,7 +20,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  * 复用宿主自己的 native 解密例程拿到明文 XHTML，然后把整本（含插图）
  * 落盘到 /sdcard/Download/番茄本地/<书名>/<书名>.txt。
  *
- * 落点与流程见 Hooks / Exporter / Ui 三个类的头注释。
+ * 落点与流程见 Hooks / Exporter / DownloadEntry 三个类的头注释。
  */
 public class MainHook implements IXposedHookLoadPackage {
 
@@ -105,7 +105,7 @@ public class MainHook implements IXposedHookLoadPackage {
                         if (!(o instanceof Activity)) return;
                         Activity a = (Activity) o;
                         Store.setCurrent(a);
-                        Ui.attach(a);
+                        DownloadEntry.attach(a);
                     } catch (Throwable t) {
                         Logs.e("Activity.onResume", t);
                     }
